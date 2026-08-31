@@ -62,7 +62,7 @@ src/main/resources/assets/
 
 ## Deinen Bot einbauen
 
-**1. Neue Klasse anlegen**, die `ch.dsa.bot.ChessBot` implementiert:
+**1. Neue Klasse anlegen**, die `ch.dsa.bot.IChessBot` implementiert:
 
 ```java
 package ch.dsa.bot;
@@ -70,7 +70,7 @@ package ch.dsa.bot;
 import ch.dsa.engine.Game;
 import ch.dsa.engine.Move;
 
-public class MeinBot implements ChessBot {
+public class MeinBot implements IChessBot {
 
     @Override
     public String name() {

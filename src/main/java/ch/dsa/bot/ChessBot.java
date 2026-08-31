@@ -1,48 +1,88 @@
 package ch.dsa.bot;
 
 import ch.dsa.engine.Game;
+import ch.dsa.engine.GameResult;
 import ch.dsa.engine.Move;
+import ch.dsa.engine.PieceColor;
 
-/**
- * Schnittstelle fuer einen Schachbot.
- *
- * <p>=== HIER HAENGST DU DEINEN EIGENEN BOT EIN ===
- *
- * <p>Erstelle eine neue Klasse, die dieses Interface implementiert, z. B.:
- * <pre>
- * public class MeinBot implements ChessBot {
- *     public String name() { return "MeinBot"; }
- *
- *     public Move chooseMove(Game game) {
- *         // 'game' ist eine KOPIE der echten Partie – du darfst darauf frei
- *         // game.makeMove(...) / game.undoMove() aufrufen, um Varianten zu testen.
- *         // Gib am Ende einen Zug aus game.legalMoves() zurueck.
- *         ...
- *     }
- * }
- * </pre>
- *
- * Danach in {@link ch.dsa.ChessApp} den {@code RandomBot} durch deinen Bot ersetzen
- * (dort ist die Stelle markiert).
- */
-public interface ChessBot {
+import java.util.List;
 
-    /** Anzeigename fuer die Oberflaeche. */
-    String name();
+public class ChessBot implements IChessBot {
+    private static final int DEPTH = 5;
+    private static final int MATE_SCORE = BotGameAnalyzer.MAX_VALUE;
 
-    /**
-     * Waehlt den Zug fuer die Seite, die in {@code game} am Zug ist.
-     *
-     * @param game unabhaengige Kopie der Partie – Aenderungen wirken sich nicht auf das
-     *             echte Brett aus. Nuetzliche Methoden:
-     *             <ul>
-     *               <li>{@code game.legalMoves()} – alle erlaubten Zuege</li>
-     *               <li>{@code game.makeMove(move)} / {@code game.undoMove()} – probieren</li>
-     *               <li>{@code game.sideToMove()} – welche Farbe am Zug ist</li>
-     *               <li>{@code game.board().get(feld)} – Figur auf einem Feld</li>
-     *               <li>{@code game.result()} – Matt/Patt/Remis-Status</li>
-     *             </ul>
-     * @return ein legaler Zug; niemals {@code null}, solange legale Zuege existieren
-     */
-    Move chooseMove(Game game);
+    @Override
+    public String name() {
+        return "Bot";
+    }
+
+    @Override
+    public Move chooseMove(Game game) {
+        List<Move> moves = game.legalMoves();
+        if (moves.isEmpty()) return null;
+
+        PieceColor botColor = game.sideToMove();
+
+        Move bestMove = null;
+        int bestScore = Integer.MIN_VALUE;
+
+        for (Move move : moves) {
+            game.makeMove(move);
+            int score = minimax(game, DEPTH - 1, Integer.MIN_VALUE, Integer.MAX_VALUE, botColor);
+            game.undoMove();
+
+            if (bestMove == null || score > bestScore) {
+                bestScore = score;
+                bestMove = move;
+            }
+        }
+        return bestMove;
+    }
+
+    private int minimax(Game game, int depth, int alpha, int beta, PieceColor botColor) {
+        if (depth == 0 || game.isGameOver()) {
+            return evaluate(game, depth, botColor);
+        }
+
+        List<Move> moves = game.legalMoves();
+
+        if (game.sideToMove() == botColor) {
+            int best = Integer.MIN_VALUE;
+            for (Move move : moves) {
+                game.makeMove(move);
+                best = Math.max(best, minimax(game, depth - 1, alpha, beta, botColor));
+                game.undoMove();
+
+                alpha = Math.max(alpha, best);
+                if (beta <= alpha) break;
+            }
+            return best;
+        } else {
+            int best = Integer.MAX_VALUE;
+            for (Move move : moves) {
+                game.makeMove(move);
+                best = Math.min(best, minimax(game, depth - 1, alpha, beta, botColor));
+                game.undoMove();
+
+                beta = Math.min(beta, best);
+                if (beta <= alpha) break;
+            }
+            return best;
+        }
+    }
+
+    private int evaluate(Game game, int depth, PieceColor botColor) {
+        GameResult result = game.result();
+
+        if (result.type() == GameResult.Type.CHECKMATE) {
+            return result.winner() == botColor ? (MATE_SCORE + depth) : -(MATE_SCORE + depth);
+        }
+
+        if (result.isDraw()) {
+            return 0;
+        }
+
+        int whiteRating = new BotGameAnalyzer(game.board()).positionRating();
+        return botColor == PieceColor.WHITE ? whiteRating : -whiteRating;
+    }
 }

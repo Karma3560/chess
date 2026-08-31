@@ -1,14 +1,13 @@
 package ch.dsa;
 
 import ch.dsa.bot.ChessBot;
-import ch.dsa.bot.RandomBot;
+import ch.dsa.bot.IChessBot;
 import ch.dsa.engine.Game;
 import ch.dsa.engine.GameResult;
 import ch.dsa.engine.Move;
 import ch.dsa.engine.PieceColor;
 import ch.dsa.ui.BoardView;
 import javafx.application.Application;
-import javafx.application.Platform;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -34,7 +33,7 @@ import java.util.List;
 /**
  * JavaFX-Oberflaeche: Brett links, Bedienfeld rechts.
  *
- * <p>Sie kennt die Engine ueber {@link Game} und einen {@link ChessBot}. Der Bot
+ * <p>Sie kennt die Engine ueber {@link Game} und einen {@link IChessBot}. Der Bot
  * laeuft in einem Hintergrund-Thread, damit die Oberflaeche nicht einfriert –
  * auch wenn dein spaeterer Bot laenger rechnet.
  */
@@ -47,10 +46,7 @@ public final class ChessApp extends Application {
     private final Game game = new Game();
     private BoardView boardView;
 
-    // === HIER DEINEN BOT EINSETZEN ===
-    // Ersetze 'new RandomBot()' durch deine eigene ChessBot-Implementierung, z. B.:
-    //     private ChessBot bot = new MeinBot();
-    private ChessBot bot = new RandomBot();
+    private IChessBot bot = new ChessBot();
 
     private Mode mode = Mode.HUMAN_VS_HUMAN;
     private PieceColor botColor = PieceColor.BLACK;

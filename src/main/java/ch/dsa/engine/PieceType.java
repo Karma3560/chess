@@ -27,7 +27,7 @@ public enum PieceType {
             case KNIGHT, BISHOP -> 3;
             case ROOK -> 5;
             case QUEEN -> 9;
-            case KING -> 0; // der Koenig wird nicht materiell bewertet
+            case KING -> 0;
         };
     }
 
