@@ -45,4 +45,20 @@ public interface IChessBot {
      * @return ein legaler Zug; niemals {@code null}, solange legale Zuege existieren
      */
     Move chooseMove(Game game);
+
+    /**
+     * Maximale Bedenkzeit in Millisekunden, die {@link #chooseMove} sich nehmen darf.
+     * Von der Oberflaeche ueber die Einstellungen gesetzt. Bots, die keine Zeitsteuerung
+     * unterstuetzen, koennen diese Methode ignorieren (Default: no-op).
+     */
+    default void setMaxThinkingTimeMillis(long millis) {
+    }
+
+    /**
+     * Maximale Suchtiefe in Halbzuegen ("wie viele Zuege vorausdenken"). Von der
+     * Oberflaeche ueber die Einstellungen gesetzt. Bots ohne Tiefensteuerung koennen
+     * diese Methode ignorieren (Default: no-op).
+     */
+    default void setMaxDepth(int plies) {
+    }
 }

@@ -7,6 +7,9 @@ import ch.dsa.engine.GameResult;
 import ch.dsa.engine.Move;
 import ch.dsa.engine.PieceColor;
 import ch.dsa.ui.BoardView;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.application.Application;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
@@ -14,10 +17,12 @@ import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ChoiceBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.Separator;
+import javafx.scene.control.Spinner;
 import javafx.scene.control.TextField;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
@@ -27,6 +32,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import javafx.util.Duration;
 
 import java.util.List;
 
@@ -56,6 +62,15 @@ public final class ChessApp extends Application {
     private ListView<String> moveList;
     private TextField fenField;
 
+    // ---- Uhr (an/aus umschaltbar) ----
+    private CheckBox timerToggle;
+    private Label whiteClockLabel;
+    private Label blackClockLabel;
+    private Timeline clockTimeline;
+    private boolean timerEnabled = false;
+    private long whiteSeconds = 0;
+    private long blackSeconds = 0;
+
     @Override
     public void start(Stage stage) {
         boardView = new BoardView(game, SQUARE);
@@ -74,6 +89,10 @@ public final class ChessApp extends Application {
         stage.setTitle("Schach – Grundgerüst (ch.dsa)");
         stage.setScene(scene);
         stage.show();
+
+        clockTimeline = new Timeline(new KeyFrame(Duration.seconds(1), e -> onClockTick()));
+        clockTimeline.setCycleCount(Animation.INDEFINITE);
+        clockTimeline.play();
 
         updateAll();
         updateInteraction();
@@ -123,6 +142,9 @@ public final class ChessApp extends Application {
         HBox buttons = new HBox(8, newGame, undo, flip);
         buttons.setAlignment(Pos.CENTER_LEFT);
 
+        VBox botSettings = buildBotSettings();
+        VBox timerBox = buildTimerBox();
+
         Label fenLabel = new Label("Stellung (FEN):");
         fenLabel.setStyle("-fx-text-fill:#c9c7c0;");
         fenField = new TextField(game.fen());
@@ -140,6 +162,10 @@ public final class ChessApp extends Application {
                 new Separator(),
                 new Label("Modus"), modeBox, colorBox,
                 new Separator(),
+                botSettings,
+                new Separator(),
+                timerBox,
+                new Separator(),
                 buttons,
                 new Separator(),
                 moveList,
@@ -149,6 +175,63 @@ public final class ChessApp extends Application {
         panel.setPrefWidth(300);
         panel.setStyle("-fx-background-color:#302e2b;");
         return panel;
+    }
+
+    private VBox buildBotSettings() {
+        Label heading = new Label("Bot-Einstellungen");
+        heading.setStyle("-fx-text-fill:#f0efe9; -fx-font-weight:bold;");
+
+        Label timeLabel = new Label("Max. Bedenkzeit (Sek.)");
+        timeLabel.setStyle("-fx-text-fill:#c9c7c0;");
+        Spinner<Integer> timeSpinner = new Spinner<>(1, 60, 5);
+        timeSpinner.setEditable(true);
+        timeSpinner.setMaxWidth(Double.MAX_VALUE);
+        timeSpinner.valueProperty().addListener((obs, old, val) ->
+                bot.setMaxThinkingTimeMillis(val * 1000L));
+
+        Label depthLabel = new Label("Max. Suchtiefe (Halbzüge)");
+        depthLabel.setStyle("-fx-text-fill:#c9c7c0;");
+        Spinner<Integer> depthSpinner = new Spinner<>(1, 12, 6);
+        depthSpinner.setEditable(true);
+        depthSpinner.setMaxWidth(Double.MAX_VALUE);
+        depthSpinner.valueProperty().addListener((obs, old, val) -> bot.setMaxDepth(val));
+
+        // Anfangswerte an den Bot uebertragen.
+        bot.setMaxThinkingTimeMillis(timeSpinner.getValue() * 1000L);
+        bot.setMaxDepth(depthSpinner.getValue());
+
+        VBox box = new VBox(4, heading, timeLabel, timeSpinner, depthLabel, depthSpinner);
+        return box;
+    }
+
+    private VBox buildTimerBox() {
+        Label heading = new Label("Uhr");
+        heading.setStyle("-fx-text-fill:#f0efe9; -fx-font-weight:bold;");
+
+        timerToggle = new CheckBox("Uhr aktivieren");
+        timerToggle.setStyle("-fx-text-fill:#c9c7c0;");
+        timerToggle.setOnAction(e -> {
+            timerEnabled = timerToggle.isSelected();
+            updateClockLabels();
+        });
+
+        whiteClockLabel = new Label();
+        blackClockLabel = new Label();
+        whiteClockLabel.setStyle("-fx-text-fill:#f0efe9; -fx-font-family:monospace; -fx-font-size:16px;");
+        blackClockLabel.setStyle("-fx-text-fill:#f0efe9; -fx-font-family:monospace; -fx-font-size:16px;");
+
+        Label whiteTag = new Label("Weiss:");
+        Label blackTag = new Label("Schwarz:");
+        whiteTag.setStyle("-fx-text-fill:#c9c7c0;");
+        blackTag.setStyle("-fx-text-fill:#c9c7c0;");
+
+        HBox clocks = new HBox(16,
+                new HBox(6, whiteTag, whiteClockLabel),
+                new HBox(6, blackTag, blackClockLabel));
+
+        updateClockLabels();
+
+        return new VBox(6, heading, timerToggle, clocks);
     }
 
     private Button wideButton(String text, javafx.event.EventHandler<javafx.event.ActionEvent> handler) {
@@ -165,6 +248,7 @@ public final class ChessApp extends Application {
         if (botThinking) return;
         game.newGame();
         boardView.syncNewGame();
+        resetClocks();
         updateAll();
         updateInteraction();
         maybeTriggerBot();
@@ -189,6 +273,7 @@ public final class ChessApp extends Application {
         try {
             game.loadFen(fenField.getText().trim());
             boardView.syncNewGame();
+            resetClocks();
             updateAll();
             updateInteraction();
             maybeTriggerBot();
@@ -285,6 +370,33 @@ public final class ChessApp extends Application {
     private void updateInteraction() {
         boolean humanTurn = mode == Mode.HUMAN_VS_HUMAN || game.sideToMove() != botColor;
         boardView.setInteractionEnabled(humanTurn && !game.isGameOver() && !botThinking);
+    }
+
+    // ================= Uhr =================
+
+    private void onClockTick() {
+        if (!timerEnabled || game.isGameOver()) return;
+        if (game.sideToMove() == PieceColor.WHITE) whiteSeconds++;
+        else blackSeconds++;
+        updateClockLabels();
+    }
+
+    private void resetClocks() {
+        whiteSeconds = 0;
+        blackSeconds = 0;
+        updateClockLabels();
+    }
+
+    private void updateClockLabels() {
+        if (whiteClockLabel == null || blackClockLabel == null) return;
+        whiteClockLabel.setText(timerEnabled ? formatClock(whiteSeconds) : "--:--");
+        blackClockLabel.setText(timerEnabled ? formatClock(blackSeconds) : "--:--");
+    }
+
+    private String formatClock(long totalSeconds) {
+        long m = totalSeconds / 60;
+        long s = totalSeconds % 60;
+        return String.format("%02d:%02d", m, s);
     }
 
     public static void main(String[] args) {
